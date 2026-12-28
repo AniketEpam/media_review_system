@@ -1,4 +1,4 @@
-from database import get_connection
+from app.database import get_connection
 
 def add_favorite(user_id, media_id):
     """Follow a media item. Only reviews added from now on create alerts."""
