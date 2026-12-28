@@ -1,94 +1,116 @@
-import os
+"""Register, login, logout and session check."""
+
 import hashlib
+import os
 import secrets
 import sqlite3
-from app.database import get_connection
-from pathlib import Path
 from datetime import datetime, timedelta
+from pathlib import Path
 
+from app.database import get_connection
+
+# The token is saved in your home folder, not in the project.
+# Another terminal can set MEDIA_REVIEW_SESSION_FILE to log in a second user.
 SESSION_FILE = Path(
-    os.environ.get("SESSION_FILE", Path.home() / ".session")
+    os.environ.get("MEDIA_REVIEW_SESSION_FILE", Path.home() / ".media_review_session")
 )
 
-class AuthError(Exception):
-    "Authentication error"
 
-def valid_password(password):
-    if len(password) < 6:
-        return False
-    return True
+class AuthError(Exception):
+    """An error message to show to the user."""
+
 
 def hash_password(password, salt=None):
+    """Return 'salt$hash'. A new random salt is used if none is given."""
     salt = salt or secrets.token_hex(16)
     hashed = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1)
     return f"{salt}${hashed.hex()}"
 
+
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
+
 def register(username, password):
-    if not username:
-        raise AuthError("Username cant be empty")
-    if not valid_password(password):
-        raise AuthError("Invalid password")
+    """Create a new user and log them in."""
+    if not username or len(password) < 6:
+        raise AuthError("Enter a username and a password of 6 or more characters.")
+
     conn = get_connection()
     try:
-        with conn:
+        with conn:  # saves the changes
             conn.execute(
-                "INSERT into users (username, password_hash) VALUES(?, ?),"
-                (username, password))
+                "INSERT INTO users (username, password_hash) VALUES (?, ?)",
+                (username, hash_password(password)),
+            )
     except sqlite3.IntegrityError:
-        raise AuthError("Username is taken")
+        raise AuthError("Username is already taken.")
     finally:
         conn.close()
+
     login(username, password)
 
+
 def login(username, password):
+    """Check the password, then create a session that lasts 12 hours."""
     conn = get_connection()
     try:
-        with conn:
-            user = conn.execute("SELECT * from users where username = ?", (username,)).fetchone()
-            if user is None:
-                raise AuthError("User does not exist")
-            salt = user["password_hash"].split("$")[0]
-            if hash_password(password, salt) != user["password_hash"]:
-                raise AuthError("Invalid password")
-            token = secrets.token_hex(32)
-            expires_at = datetime.now() + timedelta(32)
-            with conn:
-                conn.execute("INSERT into sessions token_hash, user_id, expires_at VALUES(?, ?, ?)", (token, user["id"], expires_at.isoformat()))
+        user = conn.execute(
+            "SELECT * FROM users WHERE username = ?", (username,)
+        ).fetchone()
 
+        if user is None:
+            raise AuthError("Invalid username or password.")
+        salt = user["password_hash"].split("$")[0]
+        if hash_password(password, salt) != user["password_hash"]:
+            raise AuthError("Invalid username or password.")
+
+        token = secrets.token_hex(32)
+        expires_at = datetime.now() + timedelta(hours=12)
+        with conn:
+            conn.execute(
+                "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+                (hash_token(token), user["id"], expires_at.isoformat()),
+            )
     finally:
         conn.close()
+
     SESSION_FILE.write_text(token)
 
+
 def get_current_user():
+    """Return the logged-in user, or raise AuthError."""
     if not SESSION_FILE.exists():
-        raise AuthError("Do Login")
+        raise AuthError("Please log in.")
 
     conn = get_connection()
     try:
-        with conn:
-            user = conn.execute(
-                """SELECT users.id, users.username
-                    FROM sessions JOIN users ON users.id = sessions.user_id
-                    WHERE sessions.token_hash = ? AND sessions.expires_at > ?""",
-                (hash_token(SESSION_FILE.read_text()), datetime.now().isoformat())
-            ).fetchone()
+        user = conn.execute(
+            """SELECT users.id, users.username
+               FROM sessions JOIN users ON users.id = sessions.user_id
+               WHERE sessions.token_hash = ? AND sessions.expires_at > ?""",
+            (hash_token(SESSION_FILE.read_text()), datetime.now().isoformat()),
+        ).fetchone()
     finally:
         conn.close()
 
     if user is None:
-        raise AuthError("Do Login")
+        raise AuthError("Please log in.")
     return user
 
+
 def logout():
-    get_current_user()
+    """Delete the session and the token file."""
+    get_current_user()  # raises an error if not logged in
+
     conn = get_connection()
     try:
         with conn:
-            conn.execute("DELETE from sessions where token_hash = ?", hash_token(SESSION_FILE.read_text()))
+            conn.execute(
+                "DELETE FROM sessions WHERE token_hash = ?",
+                (hash_token(SESSION_FILE.read_text()),),
+            )
     finally:
         conn.close()
-    SESSION_FILE.unlink()
 
+    SESSION_FILE.unlink()
