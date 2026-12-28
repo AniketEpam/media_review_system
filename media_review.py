@@ -3,7 +3,7 @@ import sys
 from getpass import getpass
 
 from app.database import init_db
-from app import auth, observer, reviews
+from app import auth, favorites, reviews
 
 def main():
     parser = argparse.ArgumentParser(description="Media Review System")
@@ -41,7 +41,7 @@ def main():
                 print(message)
             print(f"Saved {sum(ok for ok, _ in results)} of {len(results)} review(s).")
         elif args.favorite is not None:
-            title = observer.add_favorite(auth.get_current_user()["id"], args.favorite)
+            title = favorites.add_favorite(auth.get_current_user()["id"], args.favorite)
             print(f"{title} is in your favorites")
 
 
