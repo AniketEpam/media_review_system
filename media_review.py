@@ -26,6 +26,7 @@ def main():
     group.add_argument("--search", metavar="TITLE", help="search media by title")
     group.add_argument("--top-rated",
     action="store_true", help="show the best rated media")
+    group.add_argument("--recommend", type=int, metavar="USER_ID", help="get recommendation based on user id")
 
     args = parser.parse_args()
     init_db()
@@ -72,6 +73,14 @@ def main():
                 print(f"{describe(row)} | {row['score']:.1f}/4 from {row['total']} review(s)")
             if not top:
                 print("No reviews yet.")
+        elif args.recommend is not None:
+            if args.recommend != auth.get_current_user()["id"]:
+                raise ValueError("You can only see your own recommendations.")
+            recs = media_queries.recommendations(args.recommend)
+            for row in recs:
+                print(f"{describe(row)} | {row['score']:.1f}/4")
+            if not recs:
+                print("No recommendations found")
 
     except (auth.AuthError, ValueError, OSError) as error:
         print(error)

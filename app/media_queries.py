@@ -43,6 +43,32 @@ def top_rated():
     result = [dict(row) for row in rows]
     return result
 
-
+def recommendations(user_id):
+    """Well rated media, in the genres of your favorites, that you have not reviewed."""
+    conn = get_connection()
+    try:
+        return conn.execute(
+            """SELECT media.*,
+                      AVG(CASE reviews.rating
+                            WHEN 'perfection' THEN 4
+                            WHEN 'go for it' THEN 3
+                            WHEN 'timepass' THEN 2
+                            ELSE 1
+                        END) AS score
+               FROM media JOIN reviews ON reviews.media_id = media.id
+               WHERE media.genre IN (
+                    SELECT media.genre
+                    FROM favorites JOIN media ON
+                    favorites.media_id = media.id
+                    WHERE favorites.user_id = ?)
+                   AND media.id NOT IN(
+                   SELECT media_id FROM reviews where user_id = ?)
+               GROUP BY media_id
+               HAVING score >= 3
+               ORDER BY media.media_type, score DESC, media.title""",
+            (user_id, user_id),
+        ).fetchall()
+    finally:
+        conn.close()
 
 
