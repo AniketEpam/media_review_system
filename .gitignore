@@ -1,0 +1,15 @@
+# Python cache files
+__pycache__/
+*.pyc
+
+# virtual environment
+.venv/
+venv/
+
+# local database (each user creates their own)
+*.db
+*.db-wal
+*.db-shm
+
+# editor and tool settings
+.vscode/
