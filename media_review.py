@@ -23,6 +23,7 @@ def main():
     group.add_argument("--bulk-review", metavar="FILE", help="add review from txt file")
     group.add_argument("--favorite", type=int, metavar="MEDIA_ID", help="like a media item")
     group.add_argument("--list", action="store_true", help="view all media")
+    group.add_argument("--search", metavar="TITLE", help="search media by title")
 
     args = parser.parse_args()
     init_db()
@@ -57,7 +58,12 @@ def main():
                 print(f"{describe(i)}")
             if not media:
                 print("No media found")
-
+        elif args.search is not None:
+            media = media_queries.search(args.search)
+            for i in media:
+                print(describe(i))
+            if not media:
+                print("Media not found")
 
     except (auth.AuthError, ValueError, OSError) as error:
         print(error)
