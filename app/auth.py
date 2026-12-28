@@ -14,6 +14,8 @@ class AuthError(Exception):
     "Authentication error"
 
 def valid_password(password):
+    if len(password) < 6:
+        return False
     return True
 
 def hash_password(password, salt=None):
@@ -60,5 +62,33 @@ def login(username, password):
         conn.close()
     SESSION_FILE.write_text(token)
 
+def get_current_user():
+    if not SESSION_FILE.exists():
+        raise AuthError("Do Login")
 
+    conn = get_connection()
+    try:
+        with conn:
+            user = conn.execute(
+                """SELECT users.id, users.username
+                    FROM sessions JOIN users ON users.id = sessions.user_id
+                    WHERE sessions.token_hash = ? AND sessions.expires_at > ?""",
+                (hash_token(SESSION_FILE.read_text()), datetime.now().isoformat())
+            ).fetchone()
+    finally:
+        conn.close()
+
+    if user is None:
+        raise AuthError("Do Login")
+    return user
+
+def logout():
+    get_current_user()
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute("DELETE from sessions where token_hash = ?", hash_token(SESSION_FILE.read_text()))
+    finally:
+        conn.close()
+    SESSION_FILE.unlink()
 
