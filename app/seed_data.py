@@ -1,7 +1,7 @@
 """Add sample movies, web shows and songs to the database."""
 
-from app.database import get_connection, init_db
-from app.media_factory import MediaFactory
+from database import get_connection, init_db
+from media_factory import MediaFactory
 
 # (media_type, title, release_year, genre)
 SAMPLE_MEDIA = [
