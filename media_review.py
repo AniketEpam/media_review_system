@@ -13,7 +13,7 @@ def main():
     group.add_argument("--logout", action="store_true", help="logout")
     group.add_argument("--whoami", action="store_true", help="check current user")
     group.add_argument("--review", nargs=3, metavar=("MEDIA_ID", "RATING", "COMMENT"), help="add or update a review")
-    group.add_argument("--bulk-review", type=int, metavar="MEDIA_ID", help="add review from txt file")
+    group.add_argument("--bulk-review", metavar="FILE", help="add review from txt file")
     args = parser.parse_args()
     init_db()
     try:
