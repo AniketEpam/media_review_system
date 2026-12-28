@@ -3,7 +3,7 @@ import sys
 from getpass import getpass
 
 from app.database import init_db
-from app import auth
+from app import auth, reviews
 
 def main():
     parser = argparse.ArgumentParser(description="Media Review System")
@@ -12,6 +12,8 @@ def main():
     group.add_argument("--login", metavar="USERNAME", help="login")
     group.add_argument("--logout", action="store_true", help="logout")
     group.add_argument("--whoami", action="store_true", help="check current user")
+    group.add_argument("--review", nargs=3, metavar=("MEDIA_ID", "RATING", "COMMENT"), help="add or update a review")
+    group.add_argument("--bulk-review", type=int, metavar="MEDIA_ID", help="add review from txt file")
     args = parser.parse_args()
     init_db()
     try:
@@ -27,6 +29,16 @@ def main():
         elif args.whoami is not None:
             user = auth.get_current_user()
             print(f"{user['username']} (user id {user['id']})")
+        elif args.review is not None:
+            reviews.add_review(auth.get_current_user()["id"], *args.review)
+            print("Review taken")
+        elif args.bulk_review is not None:
+            user = auth.get_current_user()
+            results = reviews.bulk_review(user["id"], args.bulk_review)
+            for _, message in results:
+                print(message)
+            print(f"Saved {sum(ok for ok, _ in results)} of {len(results)} review(s).")
+
 
     except (auth.AuthError, ValueError, OSError) as error:
         print(error)
