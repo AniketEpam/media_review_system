@@ -20,6 +20,29 @@ def search(title):
     finally:
         conn.close()
 
+def top_rated():
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """SELECT media.*,
+                      AVG(CASE reviews.rating
+                              WHEN 'perfection' THEN 4
+                              WHEN 'go for it' THEN 3
+                              WHEN 'timepass' THEN 2
+                              ELSE 1
+                          END) AS score,
+                      COUNT(*) AS total
+               FROM media JOIN reviews ON reviews.media_id = media.id
+               GROUP BY media.id
+               ORDER BY score DESC, total DESC, media.title
+               LIMIT 10"""
+        ).fetchall()
+    finally:
+        conn.close()
+
+    result = [dict(row) for row in rows]
+    return result
+
 
 
 

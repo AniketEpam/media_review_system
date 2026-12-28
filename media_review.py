@@ -24,6 +24,8 @@ def main():
     group.add_argument("--favorite", type=int, metavar="MEDIA_ID", help="like a media item")
     group.add_argument("--list", action="store_true", help="view all media")
     group.add_argument("--search", metavar="TITLE", help="search media by title")
+    group.add_argument("--top-rated",
+    action="store_true", help="show the best rated media")
 
     args = parser.parse_args()
     init_db()
@@ -64,6 +66,12 @@ def main():
                 print(describe(i))
             if not media:
                 print("Media not found")
+        elif args.top_rated:
+            top = media_queries.top_rated()
+            for row in top:
+                print(f"{describe(row)} | {row['score']:.1f}/4 from {row['total']} review(s)")
+            if not top:
+                print("No reviews yet.")
 
     except (auth.AuthError, ValueError, OSError) as error:
         print(error)
