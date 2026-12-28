@@ -9,8 +9,9 @@ def main():
     parser = argparse.ArgumentParser(description="Media Review System")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--register", metavar="USERNAME", help="create an account")
-    group.add_argument("--login", action="store_true", help="login")
+    group.add_argument("--login", metavar="USERNAME", help="login")
     group.add_argument("--logout", action="store_true", help="logout")
+    group.add_argument("--whoami", action="store_true", help="check current user")
     args = parser.parse_args()
     init_db()
     try:
