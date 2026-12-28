@@ -13,3 +13,6 @@ venv/
 
 # editor and tool settings
 .vscode/
+
+# sample data for reviews
+sample_reviews.txt
