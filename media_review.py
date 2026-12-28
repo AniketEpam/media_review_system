@@ -3,7 +3,14 @@ import sys
 from getpass import getpass
 
 from app.database import init_db
-from app import auth, favorites, reviews
+from app import auth, favorites, reviews, media_queries
+from app.media_factory import MediaFactory
+
+def describe(row):
+    media = MediaFactory.create(
+        row["media_type"], row["title"], row["release_year"], row["genre"], row["id"]
+    )
+    return f"{media.id}. {media}"
 
 def main():
     parser = argparse.ArgumentParser(description="Media Review System")
@@ -15,6 +22,7 @@ def main():
     group.add_argument("--review", nargs=3, metavar=("MEDIA_ID", "RATING", "COMMENT"), help="add or update a review")
     group.add_argument("--bulk-review", metavar="FILE", help="add review from txt file")
     group.add_argument("--favorite", type=int, metavar="MEDIA_ID", help="like a media item")
+    group.add_argument("--list", action="store_true", help="view all media")
 
     args = parser.parse_args()
     init_db()
@@ -28,7 +36,7 @@ def main():
         elif args.logout:
             auth.logout()
             print("Logged out")
-        elif args.whoami is not None:
+        elif args.whoami:
             user = auth.get_current_user()
             print(f"{user['username']} (user id {user['id']})")
         elif args.review is not None:
@@ -43,6 +51,12 @@ def main():
         elif args.favorite is not None:
             title = favorites.add_favorite(auth.get_current_user()["id"], args.favorite)
             print(f"{title} is in your favorites")
+        elif args.list:
+            media = media_queries.list()
+            for i in media:
+                print(f"{describe(i)}")
+            if not media:
+                print("No media found")
 
 
     except (auth.AuthError, ValueError, OSError) as error:
