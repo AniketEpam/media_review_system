@@ -1,4 +1,5 @@
 from app.database import get_connection
+from cache import set_cache, get_cache
 
 def list():
     conn = get_connection()
@@ -21,6 +22,9 @@ def search(title):
         conn.close()
 
 def top_rated():
+    cached = get_cache("top-rated")
+    if cached is not None:
+        return cached
     conn = get_connection()
     try:
         rows = conn.execute(
