@@ -19,13 +19,28 @@ SESSION_FILE = Path(
 class AuthError(Exception):
     """An error message to show to the user."""
 
+def valid_password(password):
+    if len(password) < 8 or len(password) > 32:
+        raise AuthError("Password should be in length 8 to 32")
+    if password.strip() == "":
+        raise AuthError("Password cant be empty")
+    upper_flag = False
+    for i in password:
+        if i.isupper():
+            upper_flag = True
+            break
+    if not upper_flag:
+        raise AuthError("Password should have atleast 1 uppercase letter")
+    special_flag = False
+    for i in password:
+        if not i.isalnum():
+            special_flag = True
+            break
+    if not special_flag:
+        raise AuthError("Password should have atleast 1 specialcase letter")
 
-def hash_password(password, salt=None):
-    """Return 'salt$hash'. A new random salt is used if none is given."""
-    salt = salt or secrets.token_hex(16)
-    hashed = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1)
-    return f"{salt}${hashed.hex()}"
-
+def hash_password(password):
+    return hashlib.sha256(password.encode()).hexdigest()
 
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
@@ -33,12 +48,13 @@ def hash_token(token):
 
 def register(username, password):
     """Create a new user and log them in."""
-    if not username or len(password) < 6:
-        raise AuthError("Enter a username and a password of 6 or more characters.")
+    if not username:
+        raise AuthError("Enter a username")
+    valid_password(password)
 
     conn = get_connection()
     try:
-        with conn:  # saves the changes
+        with conn:
             conn.execute(
                 "INSERT INTO users (username, password_hash) VALUES (?, ?)",
                 (username, hash_password(password)),
@@ -61,8 +77,7 @@ def login(username, password):
 
         if user is None:
             raise AuthError("Invalid username or password.")
-        salt = user["password_hash"].split("$")[0]
-        if hash_password(password, salt) != user["password_hash"]:
+        if hash_password(password) != user["password_hash"]:
             raise AuthError("Invalid username or password.")
 
         token = secrets.token_hex(32)
