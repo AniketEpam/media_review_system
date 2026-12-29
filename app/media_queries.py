@@ -1,5 +1,6 @@
 from app.database import get_connection
 from app.cache import set_cache, get_cache
+import time
 
 def list():
     conn = get_connection()
@@ -22,8 +23,11 @@ def search(title):
         conn.close()
 
 def top_rated():
+    start = time.perf_counter()
     cached = get_cache("top-rated")
     if cached is not None:
+        elapsed = (time.perf_counter()-start) * 1000
+        print(f"Redis cache hit: {elapsed:.2f}ms")
         return cached
     conn = get_connection()
     try:
@@ -46,6 +50,8 @@ def top_rated():
 
     result = [dict(row) for row in rows]
     set_cache("top-rated", result)
+    elapsed = (time.perf_counter()-start) * 1000
+    print(f"SQLite cache miss: {elapsed:.2f}ms")
     return result
 
 def recommendations(user_id):
