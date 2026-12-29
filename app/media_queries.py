@@ -1,5 +1,5 @@
 from app.database import get_connection
-from cache import set_cache, get_cache
+from app.cache import set_cache, get_cache
 
 def list():
     conn = get_connection()
@@ -45,6 +45,7 @@ def top_rated():
         conn.close()
 
     result = [dict(row) for row in rows]
+    set_cache("top-rated", result)
     return result
 
 def recommendations(user_id):
