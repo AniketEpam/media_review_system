@@ -3,14 +3,26 @@ import sys
 from getpass import getpass
 
 from app.database import init_db
-from app import auth, favorites, reviews, media_queries
-from app.media_factory import MediaFactory
+from app import auth, favorites, observer, queries, reviews
+from app.factory import MediaFactory
 
 def describe(row):
     media = MediaFactory.create(
         row["media_type"], row["title"], row["release_year"], row["genre"], row["id"]
     )
     return f"{media.id}. {media}"
+
+def show_alerts():
+    try:
+        user = auth.get_current_user()
+    except auth.AuthError:
+        return
+    for alert in observer.get_alerts(user["id"]):
+        print(
+            f"ALERT: {alert['total']} new review(s) for {alert['title']}. "
+            f"Run --notification {alert['id']}"
+        )
+
 
 def main():
     parser = argparse.ArgumentParser(description="Media Review System")
@@ -27,6 +39,8 @@ def main():
     group.add_argument("--top-rated",
     action="store_true", help="show the best rated media")
     group.add_argument("--recommend", type=int, metavar="USER_ID", help="get recommendation based on user id")
+    group.add_argument("--notification", type=int, metavar="MEDIA_ID", help="show new reviews of a favorite")
+    group.add_argument("--reviews", type=int, metavar="MEDIA_ID", help="show all reviews of this media")
 
     args = parser.parse_args()
     init_db()
@@ -56,19 +70,19 @@ def main():
             title = favorites.add_favorite(auth.get_current_user()["id"], args.favorite)
             print(f"{title} is in your favorites")
         elif args.list:
-            media = media_queries.list()
+            media = queries.list()
             for i in media:
                 print(f"{describe(i)}")
             if not media:
                 print("No media found")
         elif args.search is not None:
-            media = media_queries.search(args.search)
+            media = queries.search(args.search)
             for i in media:
                 print(describe(i))
             if not media:
                 print("Media not found")
         elif args.top_rated:
-            top = media_queries.top_rated()
+            top = queries.top_rated()
             for row in top:
                 print(f"{describe(row)} | {row['score']:.1f}/4 from {row['total']} review(s)")
             if not top:
@@ -76,15 +90,39 @@ def main():
         elif args.recommend is not None:
             if args.recommend != auth.get_current_user()["id"]:
                 raise ValueError("You can only see your own recommendations.")
-            recs = media_queries.recommendations(args.recommend)
+            recs = queries.recommendations(args.recommend)
             for row in recs:
                 print(f"{describe(row)} | {row['score']:.1f}/4")
             if not recs:
                 print("No recommendations found")
+        elif args.notification is not None:
+            user = auth.get_current_user()
+            new_reviews = observer.read_notifications(user["id"], args.notification)
+            for review in new_reviews:
+                print(f"{review['username']}: {review['rating']} - {review['comment']}")
+            if not new_reviews:
+                print("No new reviews.")
+        elif args.reviews is not None:
+            all_reviews = queries.media_reviews(args.reviews)
+            for review in all_reviews:
+                print(f"{review['username']}: {review['rating']} - {review['comment']}")
+            if not all_reviews:
+                print(f"No reviews for media: {args.reviews}")
+            else:
+                scores = {
+                    "perfection": 4,
+                    "go for it": 3,
+                    "timepass": 2,
+                    "skip": 1
+                }
+                avg = sum(scores[r["rating"]] for r in all_reviews) / len(all_reviews)
+                print(f"Avg score: {avg:.1f} / 4")
 
     except (auth.AuthError, ValueError, OSError) as error:
         print(error)
         sys.exit(1)
+
+    show_alerts()
 
 if __name__ == "__main__":
     main()
