@@ -1,5 +1,3 @@
-"""Register, login, logout and session check."""
-
 import hashlib
 import os
 import secrets
@@ -9,10 +7,8 @@ from pathlib import Path
 
 from app.database import get_connection
 
-# The token is saved in your home folder, not in the project.
-# Another terminal can set MEDIA_REVIEW_SESSION_FILE to log in a second user.
 SESSION_FILE = Path(
-    os.environ.get("MEDIA_REVIEW_SESSION_FILE", Path.home() / ".media_review_session")
+    os.environ.get("SESSION_FILE", Path.home() / ".session")
 )
 
 
@@ -47,7 +43,6 @@ def hash_token(token):
 
 
 def register(username, password):
-    """Create a new user and log them in."""
     if not username:
         raise AuthError("Enter a username")
     valid_password(password)
@@ -68,7 +63,6 @@ def register(username, password):
 
 
 def login(username, password):
-    """Check the password, then create a session that lasts 12 hours."""
     conn = get_connection()
     try:
         user = conn.execute(
@@ -94,7 +88,6 @@ def login(username, password):
 
 
 def get_current_user():
-    """Return the logged-in user, or raise AuthError."""
     if not SESSION_FILE.exists():
         raise AuthError("Please log in.")
 
@@ -115,9 +108,7 @@ def get_current_user():
 
 
 def logout():
-    """Delete the session and the token file."""
-    get_current_user()  # raises an error if not logged in
-
+    get_current_user()
     conn = get_connection()
     try:
         with conn:
