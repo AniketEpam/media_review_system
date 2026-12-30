@@ -4,6 +4,11 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 
 from app.database import get_connection
+from app.observer import CacheObserver, FollowerObserver, ReviewSubject
+
+review_subject = ReviewSubject()
+review_subject.attach(CacheObserver())
+review_subject.attach(FollowerObserver())
 
 RATINGS = ("perfection", "go for it", "timepass", "skip")
 
@@ -28,6 +33,7 @@ def add_review(user_id, media_id, rating, comment):
             )
     finally:
         conn.close()
+    review_subject.notify(media_id)
 
 def read_review_file(file_name):
     """Read lines of 'media_id, rating, comment'. Return {media_id: line details}."""
