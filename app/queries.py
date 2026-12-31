@@ -83,7 +83,7 @@ def recommendations(user_id):
         conn.close()
 
 def media_reviews(media_id):
-    key = f"reviews: {media_id}"
+    key = f"reviews:{media_id}"
     cached = get_cache(key)
     if cached is not None:
         return cached
